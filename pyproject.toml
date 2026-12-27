@@ -8,6 +8,8 @@ dependencies = ["pydantic>=2.12"]
 
 [project.scripts]
 tarde-export = "tarde_tutor.export:main"
+tarde-search = "tarde_tutor.search:main"
+tarde-eval = "tarde_tutor.evaluate:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
