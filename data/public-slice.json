@@ -1,0 +1,6 @@
+{
+  "grammar": ["peryfrazy", "przyimki", "zaimki"],
+  "sentence-patterns": ["acciones", "ser-estar", "objeto-directo", "pasado"],
+  "speaking": ["needs", "food", "place"],
+  "lessons": ["cafe", "restaurant", "directions", "hotel", "doctor"]
+}

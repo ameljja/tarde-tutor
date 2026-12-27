@@ -1,0 +1,23 @@
+[project]
+name = "tarde-tutor"
+version = "0.1.0"
+description = "Grounded Spanish tutor for Polish speakers, built on the Tarde course content"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.12"]
+
+[project.scripts]
+tarde-export = "tarde_tutor.export:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
