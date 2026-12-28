@@ -221,8 +221,13 @@ measures BM25 search and starts the Docker image. The tests use a fake model, so
 `data/public/corpus.jsonl` is a slice of the Spanish course: prepositions, pronouns, *ser* and
 *estar*, past tenses, and everyday situations such as a café or a doctor's visit.
 [`data/public-slice.json`](data/public-slice.json) lists what is included. The texts come from
-Tarde and are not licensed for reuse.
+Tarde and are not licensed for reuse, see [License](#license).
 
 The full course lives in Tarde's private repository. With a checkout of it next to this one,
 `uv run tarde-export` rebuilds the slice, and `--full` exports everything to `data/private`, which
 Git ignores.
+
+## License
+
+The code and the evaluation questions are under the [MIT license](LICENSE). The lesson texts in
+[`data/`](data/LICENSE.md), the logo and the screenshots are not: all rights reserved.
