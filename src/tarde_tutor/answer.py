@@ -106,7 +106,8 @@ class Claude:
     def __init__(self, model: str = MODEL, effort: str = "low", timeout: float = 30) -> None:
         self.model = model
         self.effort = effort
-        self.client = anthropic.Anthropic(timeout=timeout)
+        # One retry: a call that timed out may still be billed.
+        self.client = anthropic.Anthropic(timeout=timeout, max_retries=1)
 
     def draft(self, system: str, prompt: str) -> tuple[Draft, Usage]:
         return self.parse(system, prompt, Draft)
@@ -123,6 +124,13 @@ class Claude:
             )
         except (anthropic.AnthropicError, ValidationError) as error:
             raise ModelError(f"{type(error).__name__}: {error}") from error
+        except TypeError as error:
+            # How the SDK reports missing credentials.
+            if "authentication" not in str(error):
+                raise
+            raise ModelError(
+                "No API key. Copy .env.example to .env, add your key and pass --env-file .env"
+            ) from error
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             raise ModelError(f"No usable reply, stop reason: {response.stop_reason}")
         usage = Usage(self.model, response.usage.input_tokens, response.usage.output_tokens)
@@ -145,7 +153,9 @@ class Answer(BaseModel):
     @property
     def text(self) -> str:
         """Everything the learner reads, for saving and grading."""
-        rows = [f"{c.form}: {c.use} {c.example} — {c.translation}" for c in self.compared]
+        rows = [
+            f"{c.form}: {c.use.rstrip('.')}. {c.example} — {c.translation}" for c in self.compared
+        ]
         return "\n".join([self.answer, *rows])
 
 

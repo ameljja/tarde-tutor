@@ -20,6 +20,11 @@ The link at the bottom opens the lesson the answer is based on,
 
 [![The "Por czy para?" section in Tarde](docs/tarde-por-para.png)](https://tarde.app/pl/gramatyka/przyimki#p-por-para)
 
+On 34 questions kept aside for testing, a stronger model graded 76% of the answers as correct, and
+found that every answer shown as coming from the lessons really did. An answer takes about a second
+and costs $0.00035. The samples are small: [Results](#results) has the intervals, the variants that
+did not help, and what still goes wrong.
+
 ## Status
 
 Work in progress. The tutor answers questions on the command line and over HTTP. The chat in Tarde
@@ -73,30 +78,31 @@ day. The log records cost and time but not the question.
 
 ## Results
 
-Search quality on the 18 development questions that the corpus covered at the time (there are
-44 now):
+### Search
+
+On the 44 development questions that the corpus covers:
 
 | Search | Right chunk first | Right chunk in top 5 | MRR@5 |
 |---|---|---|---|
-| BM25 (keywords) | 11/18 (61%) | 17/18 (94%) | 0.73 |
-| Embeddings ([multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base)) | 12/18 (67%) | 16/18 (89%) | 0.74 |
-| **Hybrid** (both, reciprocal rank fusion) | **13/18 (72%)** | **17/18 (94%)** | **0.82** |
+| BM25 (keywords) | 30/44 (68%) | 41/44 (93%) | 0.76 |
+| Embeddings ([multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base)) | 26/44 (59%) | 39/44 (89%) | 0.72 |
+| **Hybrid** (both, reciprocal rank fusion) | **32/44 (73%)** | **42/44 (95%)** | **0.82** |
 
-The same questions on the full course, which is 3.5 times larger:
+The same questions on the full course, which is almost 4 times larger:
 
 | Search | Right chunk first | Right chunk in top 5 | MRR@5 |
 |---|---|---|---|
-| BM25 | 8/18 (44%) | 14/18 (78%) | 0.57 |
-| Embeddings | 7/18 (39%) | 12/18 (67%) | 0.48 |
-| **Hybrid** | **12/18 (67%)** | 14/18 (78%) | **0.71** |
+| BM25 | 24/44 (55%) | 36/44 (82%) | 0.64 |
+| Embeddings | 17/44 (39%) | 33/44 (75%) | 0.52 |
+| **Hybrid** | **26/44 (59%)** | **37/44 (84%)** | **0.70** |
 
-Embeddings alone lose to keywords on the full course, but the two make different mistakes, so
-combining them puts the right lesson first more often. It does not find more of them.
+Embeddings alone lose to keywords, but the two make different mistakes, so combining them does
+slightly better than either.
 
 Read this as a starting point:
 
-- With 18 questions, one question is worth almost 6 points, and the model was chosen on these
-  same questions.
+- The gap between BM25 and hybrid is one or two questions, which can be chance.
+- The embedding model was chosen on 18 of these questions.
 - Expected chunks are labelled for the public corpus only, so a good match from elsewhere in the
   full course counts as a miss.
 - The questions were written with the lessons at hand, which makes them easier than real ones.

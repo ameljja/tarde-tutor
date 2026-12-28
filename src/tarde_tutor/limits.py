@@ -16,9 +16,9 @@ PER_MINUTE = 5
 PER_CLIENT = 20
 PER_DAY = 500
 DAILY_USD = 0.30
-# More than one question can cost: MAX_TOKENS of output and five long excerpts. Set aside before
-# the call, because several questions can be in progress at once.
-RESERVED_USD = 0.003
+# More than one question can cost: MAX_TOKENS of output and five long excerpts, twice because of the
+# retry. Set aside before the call, because several questions can be in progress at once.
+RESERVED_USD = 0.005
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, usd REAL NOT NULL, salt TEXT);

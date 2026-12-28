@@ -4,7 +4,7 @@ from contextlib import closing
 import pytest
 from fastapi.testclient import TestClient
 
-from tarde_tutor.answer import NOT_SPANISH, Compared, Draft, ModelError, Tutor, Usage
+from tarde_tutor.answer import NOT_SPANISH, Claude, Compared, Draft, ModelError, Tutor, Usage
 from tarde_tutor.api import MAX_QUESTION, create_app
 from tarde_tutor.limits import RESERVED_USD, Limits
 from tarde_tutor.search import BM25, load_corpus
@@ -69,6 +69,16 @@ def test_compared_forms_stay_apart_and_are_saved_whole(covered, tmp_path):
         (saved,) = db.execute("SELECT answer FROM questions").fetchone()
     assert saved.splitlines()[0] == "Por to powód, para to cel."
     assert saved.splitlines()[2] == "para: Tak. Es para ti. — To dla ciebie."
+
+
+def test_a_missing_key_is_explained(monkeypatch, tmp_path):
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    # No signed-in profile either.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    with pytest.raises(ModelError, match="No API key"):
+        Claude().draft("", "hola")
 
 
 def test_questions_not_about_spanish_are_declined():
