@@ -6,6 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.12"]
 
+[project.optional-dependencies]
+embeddings = ["sentence-transformers>=6"]
+
 [project.scripts]
 tarde-export = "tarde_tutor.export:main"
 tarde-search = "tarde_tutor.search:main"

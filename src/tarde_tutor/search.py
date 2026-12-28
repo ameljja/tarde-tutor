@@ -9,11 +9,18 @@ import re
 import unicodedata
 from collections import Counter
 from pathlib import Path
+from typing import Protocol
 
 from tarde_tutor.corpus import Chunk
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_CORPUS = ROOT / "data/public/corpus.jsonl"
+
+Match = tuple[Chunk, float]
+
+
+class Retriever(Protocol):
+    def search(self, query: str, limit: int = 5) -> list[Match]: ...
 
 
 def load_corpus(path: Path = PUBLIC_CORPUS) -> list[Chunk]:
@@ -48,7 +55,7 @@ class BM25:
             for t in terms & counts.keys()
         )
 
-    def search(self, query: str, limit: int = 5) -> list[tuple[Chunk, float]]:
+    def search(self, query: str, limit: int = 5) -> list[Match]:
         """Best matches first. Chunks that share no word with the query are left out."""
         terms = set(tokenize(query))
         scored = [(chunk, self._score(terms, i)) for i, chunk in enumerate(self.chunks)]

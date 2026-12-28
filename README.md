@@ -15,13 +15,13 @@ and the search finds the lesson that explains it,
 
 ## Status
 
-Work in progress. Today the repo has the corpus, the evaluation set and a keyword search
-baseline. It does not generate answers yet.
+Work in progress. Today the repo has the corpus, the evaluation set and three kinds of
+search. It does not generate answers yet.
 
 - [x] Corpus export from Tarde, one chunk per teachable unit
 - [x] Evaluation questions, including ones the course does not cover
 - [x] BM25 baseline
-- [ ] Multilingual embeddings and hybrid search
+- [x] Multilingual embeddings and hybrid search
 - [ ] `/ask` API: answers with citations, and "not in the course" when nothing fits
 - [ ] Answer evaluation, with cost and latency
 - [ ] Tools for the dictionary and verb conjugation
@@ -61,15 +61,28 @@ Search quality on the 18 development questions that the corpus covers:
 | Search | Right chunk first | Right chunk in top 5 | MRR@5 |
 |---|---|---|---|
 | BM25 (keywords) | 11/18 (61%) | 17/18 (94%) | 0.73 |
+| Embeddings ([multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base)) | 12/18 (67%) | 16/18 (89%) | 0.74 |
+| **Hybrid** (both, reciprocal rank fusion) | **13/18 (72%)** | **17/18 (94%)** | **0.82** |
+
+The same questions on the full course, which is 3.5 times larger:
+
+| Search | Right chunk first | Right chunk in top 5 | MRR@5 |
+|---|---|---|---|
+| BM25 | 8/18 (44%) | 14/18 (78%) | 0.57 |
+| Embeddings | 7/18 (39%) | 12/18 (67%) | 0.48 |
+| **Hybrid** | **12/18 (67%)** | 14/18 (78%) | **0.71** |
+
+Embeddings alone lose to keywords on the full course, but the two make different mistakes, so
+combining them puts the right lesson first more often. It does not find more of them.
 
 Read this as a starting point:
 
-- The public corpus is small (107 chunks). On the full course (375 chunks) the same questions
-  score 14/18 in the top 5.
+- With 18 questions, one question is worth almost 6 points, and the model was chosen on these
+  same questions.
+- Expected chunks are labelled for the public corpus only, so a good match from elsewhere in the
+  full course counts as a miss.
 - The questions were written with the lessons at hand, which makes them easier than real ones.
-- BM25 only matches words. It misses "zgubilam sie" ("I got lost", said by a woman) because the
-  lesson has the masculine "zgubiłem się".
-- It always returns something, even for questions the course does not cover.
+- Every search always returns something, even for questions the course does not cover.
 
 Another 9 questions, 7 of them covered by the corpus, are held out and have not been scored yet.
 See [`evals/`](evals/README.md).
@@ -83,6 +96,9 @@ git clone https://github.com/ameljja/tarde-tutor.git
 cd tarde-tutor
 uv run tarde-search "por czy para jak dziekuje"
 uv run tarde-eval
+
+# Downloads PyTorch and a 1.1 GB model on first use
+uv run --extra embeddings tarde-eval --retriever hybrid
 ```
 
 Tests and lint: `uv run pytest` and `uv run ruff check`.
