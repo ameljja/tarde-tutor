@@ -3,20 +3,20 @@
 A Spanish tutor for Polish speakers. It answers questions from the lessons of
 [**Tarde**](https://tarde.app), my language-learning app, and links to the exact section it used.
 
-A learner types a question the way people really do, without diacritics or punctuation:
+A learner types a question the way people really do, without diacritics or punctuation. This one
+asks when to use *por* and when *para*, and each form gets its own part of the answer:
 
-> por czy para jak dziekuje
-> <br><sub>("por or para when I say thanks")</sub>
+<img src="docs/ask-por-para.png" width="370" alt="An answer in the chat: one sentence on the difference, then por and para separately, each with its use and an example, and a link to the lesson">
 
-and gets a short answer in Polish, based on the lesson that explains it,
+The link at the bottom opens the lesson the answer is based on,
 [Por czy para?](https://tarde.app/pl/gramatyka/przyimki#p-por-para):
 
 [![The "Por czy para?" section in Tarde](docs/tarde-por-para.png)](https://tarde.app/pl/gramatyka/przyimki#p-por-para)
 
 ## Status
 
-Work in progress. The tutor answers questions from the public slice of the course, on the command
-line and over HTTP. It is not in the Tarde app yet.
+Work in progress. The tutor answers questions on the command line and over HTTP. The chat in Tarde
+that uses it is built, but it is not on the live site yet.
 
 - [x] Corpus export from Tarde, one chunk per teachable unit
 - [x] Evaluation questions, including ones the course does not cover
@@ -26,8 +26,9 @@ line and over HTTP. It is not in the Tarde app yet.
 - [x] Saved questions with ratings, to see what the course is missing
 - [x] Answer evaluation script, with cost and latency
 - [x] Scored answers, on development and held-out questions
+- [x] Chat in Tarde, which also looks up single words in the dictionary without the model
+- [ ] Chat on the live site
 - [ ] Tools for the dictionary and verb conjugation
-- [ ] "Ask" box in Tarde
 
 ## How it works
 
