@@ -109,6 +109,9 @@ The 34 held-out questions were scored once, after all changes to the instruction
 An answer typically took 1.0 second (95th percentile 1.5) and cost $0.00035. Grading costs far more
 than answering: $0.26 for this run, almost all of it the judge.
 
+The tutor now also lists the forms separately when a learner asks how they differ. That came after
+these runs, so the scores do not include it.
+
 The variants were compared on the 56 development questions, one run each:
 
 | Variant | Correct | From the lessons, and it is |

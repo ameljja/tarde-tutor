@@ -1,7 +1,10 @@
+import sqlite3
+from contextlib import closing
+
 import pytest
 from fastapi.testclient import TestClient
 
-from tarde_tutor.answer import NOT_SPANISH, Draft, ModelError, Tutor, Usage
+from tarde_tutor.answer import NOT_SPANISH, Compared, Draft, ModelError, Tutor, Usage
 from tarde_tutor.api import MAX_QUESTION, DailyLimit, create_app
 from tarde_tutor.search import BM25, load_corpus
 from tarde_tutor.store import Store
@@ -48,6 +51,23 @@ def test_answer_links_to_the_lesson():
 def test_answers_without_a_lesson_are_marked(model):
     answer, _ = tutor(model).ask(QUESTION)
     assert (answer.basis, answer.answer, answer.sources) == ("general", "Gracias por.", [])
+
+
+@pytest.mark.parametrize("covered", [True, False])
+def test_compared_forms_stay_apart_and_are_saved_whole(covered, tmp_path):
+    model = FakeModel(covered=covered, answer="Por to powód, para to cel.")
+    model.reply.compared = [
+        Compared(form=form, use="Tak.", example=f"Es {form} ti.", translation="To dla ciebie.")
+        for form in ("por", "para")
+    ]
+    path = tmp_path / "questions.db"
+    api = client(model, store=Store(path))
+    reply = api.post("/ask", json={"question": "por a para"}).json()
+    assert [c["form"] for c in reply["compared"]] == ["por", "para"]
+    with closing(sqlite3.connect(path)) as db:
+        (saved,) = db.execute("SELECT answer FROM questions").fetchone()
+    assert saved.splitlines()[0] == "Por to powód, para to cel."
+    assert saved.splitlines()[2] == "para: Tak. Es para ti. — To dla ciebie."
 
 
 def test_questions_not_about_spanish_are_declined():

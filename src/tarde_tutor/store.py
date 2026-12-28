@@ -46,7 +46,7 @@ class Store:
         with self._db() as db:
             db.execute(
                 "INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?, NULL)",
-                (id_, now, question, answer.basis, answer.answer, sources),
+                (id_, now, question, answer.basis, answer.text, sources),
             )
         return id_
 

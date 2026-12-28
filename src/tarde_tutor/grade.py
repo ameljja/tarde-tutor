@@ -88,7 +88,7 @@ def grade(tutor: Tutor, judge: Judge, question: dict) -> dict:
         "question": question["question"],
         "expected_basis": expected,
         "basis": answer.basis,
-        "answer": answer.answer,
+        "answer": answer.text,
         "sources": [s.id for s in answer.sources],
         "correct": False,
         "grounded": None,
@@ -102,7 +102,7 @@ def grade(tutor: Tutor, judge: Judge, question: dict) -> dict:
         return row | {"correct": expected == answer.basis}
     # The same search the tutor has just made, so the judge sees what the model saw.
     chunks = [chunk for chunk, _ in tutor.retriever.search(question["question"], tutor.limit)]
-    verdict, judge_usage = judge_answer(judge, question, chunks, answer.answer)
+    verdict, judge_usage = judge_answer(judge, question, chunks, answer.text)
     return row | {
         "correct": verdict.correct,
         # Only an answer shown as coming from the lessons has to come from them.
