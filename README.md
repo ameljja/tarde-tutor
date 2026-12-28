@@ -1,4 +1,9 @@
-# tarde-tutor
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo-light.png" width="700" alt="tarde tutor">
+  </picture>
+</h1>
 
 A Spanish tutor for Polish speakers. It answers questions from the lessons of
 [**Tarde**](https://tarde.app), my language-learning app, and links to the exact section it used.
