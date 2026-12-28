@@ -10,8 +10,15 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 Json = dict[str, Any]
-Source = Literal["grammar", "sentence-patterns", "speaking", "lessons"]
-SOURCES: tuple[Source, ...] = ("grammar", "sentence-patterns", "speaking", "lessons")
+Source = Literal["grammar", "sentence-patterns", "speaking", "lessons", "sounds"]
+# Each source and the exported file it comes from.
+SOURCES: dict[Source, str] = {
+    "grammar": "grammar.json",
+    "sentence-patterns": "sentence-patterns.json",
+    "speaking": "speaking.json",
+    "lessons": "lessons.json",
+    "sounds": "discover.json",
+}
 
 # Polish URL slugs, mirroring apps/web/src/i18n/paths.ts in the Tarde app.
 PL_SLUGS: dict[Source, str] = {
@@ -19,6 +26,7 @@ PL_SLUGS: dict[Source, str] = {
     "sentence-patterns": "schematy",
     "speaking": "mowienie",
     "lessons": "lessons",
+    "sounds": "odkrywaj/brzmienie",
 }
 
 
@@ -34,7 +42,9 @@ class Chunk(BaseModel):
 
     id: str
     source: Source
-    kind: Literal["point", "conjugation", "construction", "phrases", "vocab", "dialog"]
+    kind: Literal[
+        "point", "conjugation", "construction", "phrases", "vocab", "dialog", "letter", "notation"
+    ]
     title: str
     section: str
     level: str | None = None
@@ -172,6 +182,50 @@ def _lesson_chunks(lesson: Json) -> Iterator[Chunk]:
         yield chunk(f"dialog-{n}", "dialog", anchor, name, text, _pairs(dialog["lines"], es="text"))
 
 
+def _sound_chunks(sounds: Json) -> Iterator[Chunk]:
+    """One chunk per letter, joining its alphabet entry with the page's notes on tricky sounds."""
+    page = f"/pl/{PL_SLUGS['sounds']}"
+    letters = {item["letter"]: item for item in sounds["letters"]}
+    tricky = {item["letter"]: item for item in sounds["trickySounds"]}
+
+    # Tricky sounds also cover LL and RR, which are not letters of the alphabet.
+    for letter in letters | tricky:
+        entry, trap = letters.get(letter), tricky.get(letter)
+        rules = trap["rules"] if trap else []
+        found = _pairs([i["example"] for i in ([entry] if entry else []) + rules])
+        examples = list({e.es: e for e in found}.values())
+        title = f"Wymowa: {letter}"
+        yield Chunk(
+            id=f"sounds/{letter.lower()}",
+            source="sounds",
+            kind="letter",
+            title=title,
+            section="Wymowa",
+            url=f"{page}#{'sound-tricky' if trap else 'sound-alphabet'}",
+            text=_text(
+                f"{title}. Jak wymawiać literę {letter} po hiszpańsku",
+                trap and trap["title"],
+                entry and f"Nazwa litery: {entry['name']}. Wymowa: {entry['sound']}",
+                *[f"{r['context']}: {r['note']}" for r in rules],
+                examples=examples,
+            ),
+            examples=examples,
+        )
+
+    title = "Znaki w zapisie wymowy (IPA)"
+    yield Chunk(
+        id="sounds/notation",
+        source="sounds",
+        kind="notation",
+        title=title,
+        section="Wymowa",
+        url=f"{page}#sound-notation",
+        text=_text(
+            title, *[f"{s['symbol']} {s['name']}: {s['description']}" for s in sounds["symbols"]]
+        ),
+    )
+
+
 def _select(items: dict[str, Json], wanted: list[str] | None, source: str) -> list[Json]:
     if wanted is None:
         return list(items.values())
@@ -200,6 +254,8 @@ def build_chunks(
         chunks += _speaking_chunks(chapter)
     for lesson in pick("lessons", content["lessons"]["lessons"]):
         chunks += _lesson_chunks(lesson)
+    for page in pick("sounds", {"alphabet": content["sounds"]["sounds"]}):
+        chunks += _sound_chunks(page)
 
     ids = [c.id for c in chunks]
     if duplicates := {i for i in ids if ids.count(i) > 1}:

@@ -22,8 +22,10 @@ line and over HTTP. It is not in the Tarde app yet.
 - [x] Evaluation questions, including ones the course does not cover
 - [x] BM25 baseline
 - [x] Multilingual embeddings and hybrid search
-- [x] `/ask` API: answers with citations, and "not in the course" when nothing fits
-- [ ] Scored answer evaluation, with cost and latency
+- [x] `/ask` API: answers with citations, marked when they are not from the lessons
+- [x] Saved questions with ratings, to see what the course is missing
+- [x] Answer evaluation script, with cost and latency
+- [x] Scored answers, on development and held-out questions
 - [ ] Tools for the dictionary and verb conjugation
 - [ ] "Ask" box in Tarde
 
@@ -48,16 +50,21 @@ of the indexed text.
 **Search is measured before any answers are generated.** When the tutor gets something wrong, it
 should be clear whether it failed to find the lesson or misread it.
 
-**Some questions have no answer in the corpus.** The tutor has to say so instead of guessing. The
-model marks whether the lessons cover the question and which ones it used. An answer that cites
-none of the lessons it was shown is replaced with "not in the course".
+**Some questions have no answer in the corpus.** The model says whether the lessons cover the
+question and which ones it used. An answer that cites none of the lessons it was shown is returned
+as `"basis": "general"`, the model's own knowledge, and Tarde shows it with a warning.
+
+**Those questions show what to write next.** With `TUTOR_DB` set, questions and ratings are saved
+without anything about who asked, and `tarde-gaps` lists the ones the lessons did not answer or
+answered badly. New lessons are still written and approved by a person.
 
 **One question has a known maximum cost.** Question length, reply length and questions per day are
 capped, and the log records cost and time but not the question.
 
 ## Results
 
-Search quality on the 18 development questions that the corpus covers:
+Search quality on the 18 development questions that the corpus covered at the time (there are
+44 now):
 
 | Search | Right chunk first | Right chunk in top 5 | MRR@5 |
 |---|---|---|---|
@@ -87,21 +94,65 @@ Read this as a starting point:
 
 ### Answers
 
-A first informal check, not a scored evaluation: Claude Haiku 5.5 with the top 5 BM25 results, on
-the 21 development questions, read against the reference answers.
+Claude Haiku 5.5 with the top 5 BM25 results from the public slice, graded by Claude Sonnet 5.6.
+The 34 held-out questions were scored once, after all changes to the instructions:
 
-- It gave the right Spanish for 17 of the 18 covered questions. For the last one, search had not
-  found the lesson, and the tutor said it was not in the course.
-- It declined all 3 questions the course does not cover.
-- A question cost about $0.0003 and typically took 1.3 seconds.
+| | Held-out questions | 95% interval |
+|---|---|---|
+| **Correct, all questions** | **26/34 (76%)** | 60% to 88% |
+| Covered by the lessons | 21/25 (84%) | 65% to 94% |
+| Spanish, not in the lessons | 3/5 | 23% to 88% |
+| Not about Spanish, declined | 2/4 | 15% to 85% |
+| Shown as from the lessons, and it is | 22/22 (100%) | 85% to 100% |
+| Not in the lessons, and marked as such | 5/5 | 57% to 100% |
 
-The instructions were adjusted after reading answers to these same questions, so expect new
-questions to go worse.
+An answer typically took 1.0 second (95th percentile 1.5) and cost $0.00035. Grading costs far more
+than answering: $0.26 for this run, almost all of it the judge.
 
-### Held-out questions
+The variants were compared on the 56 development questions, one run each:
 
-Another 9 questions, 7 of them covered by the corpus, are held out and have not been scored yet.
-See [`evals/`](evals/README.md).
+| Variant | Correct | From the lessons, and it is |
+|---|---|---|
+| First instructions, BM25, low effort | 46/56 (82%) | 34/42 (81%) |
+| **New instructions, BM25, low effort** | 48/56 (86%) | 36/42 (86%) |
+| New instructions, BM25, medium effort | 50/56 (89%) | 38/41 (93%) |
+| New instructions, hybrid, low effort | 47/56 (84%) | 39/44 (89%) |
+
+The simplest variant stayed, because none of the others was clearly better:
+
+- **The differences are within noise.** Several questions passed in one run and failed in the next.
+- **Hybrid search did not lead to better answers**, although it puts the right lesson first more
+  often.
+- **Medium effort cost and took the same as low**, so the model probably did not think any longer.
+
+What goes wrong most, judging by the development questions:
+
+- Rules stated too broadly, with an "always" that has exceptions.
+- True rules that the model adds itself and presents as coming from the lessons.
+- Refusals written in the model's own words instead of the fixed message, which count as failures.
+
+Checking the failures also turned up two rules in the lessons that were too broad. Both were
+corrected between runs, so the variants did not see exactly the same text.
+
+Read the scores with care:
+
+- The samples are small, and the held-out score is lower than the development ones.
+- One person's project: the questions and reference answers were drafted with an AI model that had
+  the lessons at hand, and no Spanish teacher has checked them.
+- The judge agreed with all 12 answers of known quality, but it is strict and can be wrong.
+
+### How answers are graded
+
+`tarde-grade` asks every question and has a stronger model, Claude Sonnet 5.6, grade the reply
+against a reference answer and the excerpts the tutor saw. It keeps apart:
+
+- **correct**: answers the question, with no mistake in the Spanish or in the explanation
+- **grounded**: an answer shown as coming from the lessons really does
+- **marked**: a question the lessons do not cover is not passed off as covered
+- **declined**: a question that is not about Spanish gets no answer
+
+The judge is checked first, on answers of known quality with planted mistakes. Every score comes
+with a 95% confidence interval, and failed API calls are counted apart from wrong answers.
 
 ## Try it
 
@@ -126,6 +177,16 @@ uv run --env-file .env uvicorn --factory tarde_tutor.api:create_app
 curl localhost:8000/ask -H "content-type: application/json" \
   -d '{"question": "por czy para jak dziekuje"}'
 ```
+
+Grading the answers is paid too:
+
+```bash
+uv run --env-file .env tarde-grade --check-judge
+uv run --env-file .env tarde-grade
+```
+
+Set `TUTOR_DB=data/private/questions.db` to save questions and ratings, then list the gaps with
+`uv run tarde-gaps data/private/questions.db`.
 
 To use another provider, implement the one method of `LanguageModel` in
 [`answer.py`](src/tarde_tutor/answer.py).

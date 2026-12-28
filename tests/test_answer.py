@@ -1,9 +1,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from tarde_tutor.answer import NOT_COVERED, Draft, ModelError, Tutor, Usage
+from tarde_tutor.answer import NOT_SPANISH, Draft, ModelError, Tutor, Usage
 from tarde_tutor.api import MAX_QUESTION, DailyLimit, create_app
 from tarde_tutor.search import BM25, load_corpus
+from tarde_tutor.store import Store
 
 QUESTION = "por czy para jak dziekuje"
 POR_PARA = "grammar/przyimki/por-para"
@@ -29,7 +30,7 @@ def tutor(model):
 def test_answer_links_to_the_lesson():
     model = FakeModel()
     answer, usage = tutor(model).ask(QUESTION)
-    assert answer.covered
+    assert answer.basis == "lessons"
     assert [s.url for s in answer.sources] == ["https://tarde.app/pl/gramatyka/przyimki#p-por-para"]
     assert usage.cost_usd == pytest.approx(0.00045)
     assert QUESTION in model.prompts[0] and f'id="{POR_PARA}"' in model.prompts[0]
@@ -39,25 +40,28 @@ def test_answer_links_to_the_lesson():
     "model",
     [
         FakeModel(covered=False),
-        FakeModel(answer=" "),
         FakeModel(sources=[]),
         FakeModel(sources=["grammar/made-up"]),
     ],
-    ids=["not covered", "empty answer", "no source", "invented source"],
+    ids=["not covered", "no source", "invented source"],
 )
-def test_unsupported_answers_are_not_passed_on(model):
+def test_answers_without_a_lesson_are_marked(model):
     answer, _ = tutor(model).ask(QUESTION)
-    assert (answer.covered, answer.answer, answer.sources) == (False, NOT_COVERED, [])
+    assert (answer.basis, answer.answer, answer.sources) == ("general", "Gracias por.", [])
 
 
-def test_model_is_not_called_when_search_finds_nothing():
-    model = FakeModel()
-    answer, usage = tutor(model).ask("xyzzy")
-    assert not answer.covered and usage is None and not model.prompts
+def test_questions_not_about_spanish_are_declined():
+    answer, _ = tutor(FakeModel(covered=False, answer=" ")).ask("xyzzy")
+    assert (answer.basis, answer.answer) == ("none", NOT_SPANISH)
 
 
-def client(model, per_client=5, total=5):
-    return TestClient(create_app(tutor(model), DailyLimit(per_client, total)))
+def client(model, per_client=5, total=5, store=None):
+    return TestClient(create_app(tutor(model), DailyLimit(per_client, total), store))
+
+
+@pytest.fixture(autouse=True)
+def no_database(monkeypatch):
+    monkeypatch.delenv("TUTOR_DB", raising=False)
 
 
 def test_ask_endpoint():
@@ -92,3 +96,34 @@ def test_limit_stops_paid_calls():
 def test_limit_counts_clients_separately_up_to_the_total():
     limit = DailyLimit(per_client=2, total=3)
     assert [limit.take(c) for c in "aaabb"] == [True, True, False, True, False]
+
+
+def test_gaps_are_unanswered_and_unhelpful_questions(tmp_path):
+    store = Store(tmp_path / "questions.db")
+
+    def ask(model, question, helpful=None):
+        api = client(model, store=store)
+        id_ = api.post("/ask", json={"question": question}).json()["id"]
+        if helpful is not None:
+            rated = api.post("/feedback", json={"id": id_, "helpful": helpful})
+            assert rated.status_code == 204
+
+    ask(FakeModel(), "por czy para", helpful=True)
+    ask(FakeModel(), "kiedy por a kiedy para", helpful=False)
+    ask(FakeModel(covered=False), "saber czy conocer", helpful=True)
+    ask(FakeModel(answer=""), "jaka pogoda")
+    assert sorted(store.gaps()) == [
+        ("not found", "saber czy conocer"),
+        ("not helpful", "kiedy por a kiedy para"),
+    ]
+
+
+def test_feedback_needs_a_saved_answer(tmp_path):
+    body = {"id": "00000000-0000-0000-0000-000000000000", "helpful": True}
+    assert client(FakeModel()).post("/feedback", json=body).status_code == 404
+    store = Store(tmp_path / "questions.db")
+    assert client(FakeModel(), store=store).post("/feedback", json=body).status_code == 404
+
+
+def test_nothing_is_saved_without_a_database():
+    assert client(FakeModel()).post("/ask", json={"question": QUESTION}).json()["id"] is None

@@ -17,5 +17,14 @@ def test_questions_match_the_corpus():
     for q in questions:
         assert q["split"] in {"dev", "test"}
         assert set(q["expected"]) <= chunk_ids, q["id"]
-        # A question has a reference answer exactly when the corpus covers it.
-        assert bool(q["expected"]) == bool(q["answer"]), q["id"]
+        # Everything has a reference answer, except what the tutor should decline.
+        assert bool(q["answer"]) != q.get("off_topic", False), q["id"]
+        assert not (q["expected"] and q.get("off_topic")), q["id"]
+
+
+def test_judge_cases_match_the_questions():
+    questions = {q["id"]: q for q in read("evals/questions.jsonl")}
+    for case in read("evals/judge_cases.jsonl"):
+        # Nothing about the held-out questions may leak into tuning the judge.
+        assert questions[case["question"]]["split"] == "dev"
+        assert questions[case["question"]]["expected"]

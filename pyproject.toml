@@ -18,7 +18,9 @@ embeddings = ["sentence-transformers>=6"]
 tarde-export = "tarde_tutor.export:main"
 tarde-search = "tarde_tutor.search:main"
 tarde-eval = "tarde_tutor.evaluate:main"
+tarde-grade = "tarde_tutor.grade:main"
 tarde-ask = "tarde_tutor.answer:main"
+tarde-gaps = "tarde_tutor.store:main"
 
 [dependency-groups]
 dev = [

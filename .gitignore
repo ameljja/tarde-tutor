@@ -6,3 +6,4 @@ __pycache__/
 .env
 # Full course content stays private; only the slice in data/public is published.
 data/private/
+evals/runs/

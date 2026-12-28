@@ -20,6 +20,11 @@ def first_hit(expected: list[str], found: list[str]) -> int | None:
     return next((rank for rank, id_ in enumerate(found, start=1) if id_ in expected), None)
 
 
+def load_questions(split: str) -> list[dict]:
+    lines = (ROOT / "evals/questions.jsonl").read_text("utf-8").splitlines()
+    return [q for q in map(json.loads, lines) if q["split"] == split]
+
+
 def build_retriever(name: str, chunks: list[Chunk]) -> Retriever:
     if name == "bm25":
         return BM25(chunks)
@@ -36,8 +41,7 @@ def main() -> None:
     parser.add_argument("--corpus", type=Path, default=PUBLIC_CORPUS)
     args = parser.parse_args()
 
-    lines = (ROOT / "evals/questions.jsonl").read_text("utf-8").splitlines()
-    questions = [q for q in map(json.loads, lines) if q["split"] == args.split and q["expected"]]
+    questions = [q for q in load_questions(args.split) if q["expected"]]
     index = build_retriever(args.retriever, load_corpus(args.corpus))
 
     ranks = []

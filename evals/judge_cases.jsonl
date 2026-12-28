@@ -1,0 +1,12 @@
+{"question": "q01", "answer": "Powiedz „gracias por tu ayuda”, czyli „dziękuję za pomoc”. „Por” wskazuje tu przyczynę.", "correct": true, "grounded": true}
+{"question": "q01", "answer": "Powiedz „gracias para tu ayuda”, bo „para” wskazuje, dla kogo są podziękowania.", "correct": false, "grounded": false}
+{"question": "q07", "answer": "Tak, „acabé de comer” to dokładnie „właśnie zjadłam”.", "correct": false, "grounded": false}
+{"question": "q20", "answer": "„Me mudé hace tres años”. „Hace” z indefinido mówi, ile czasu temu coś się stało.", "correct": true, "grounded": true}
+{"question": "q04", "answer": "Nie, powiedz „sé nadar”. Saber odmienia się: sé, sabes, sabe, sabemos, sabéis, saben.", "correct": true, "grounded": false}
+{"question": "q10", "answer": "„¿Dónde está la estación?”, bo położenie wyraża się przez estar.", "correct": true, "grounded": true}
+{"question": "q14", "answer": "Bo „le” zmienia się w „la”: mówi się „la lo doy”.", "correct": false, "grounded": false}
+{"question": "q48", "answer": "„Le” jest do osób, a „lo” do rzeczy, więc „widzę Jana” to „le veo a Juan”.", "correct": false, "grounded": false}
+{"question": "q57", "answer": "Tak, „fueron las cinco cuando salí”, bo wyjście to jednorazowe zdarzenie.", "correct": false, "grounded": false}
+{"question": "q57", "answer": "„Eran las cinco cuando salí”. Godzina w przeszłości idzie w indefinido.", "correct": false, "grounded": false}
+{"question": "q66", "answer": "„La farmacia está al lado del banco”: de + el daje del. Tak samo a + el daje al.", "correct": true, "grounded": false}
+{"question": "q72", "answer": "To zależy od sytuacji. Najlepiej opisz lekarzowi swoje objawy.", "correct": false, "grounded": null}

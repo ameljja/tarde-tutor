@@ -21,7 +21,7 @@ def main() -> None:
     parser.add_argument("--full", action="store_true", help="export everything, to data/private")
     args = parser.parse_args()
 
-    content = {s: json.loads((args.content / f"{s}.json").read_text("utf-8")) for s in SOURCES}
+    content = {s: json.loads((args.content / f).read_text("utf-8")) for s, f in SOURCES.items()}
     only = None if args.full else json.loads((ROOT / "data/public-slice.json").read_text("utf-8"))
     chunks = build_chunks(content, only)
 
