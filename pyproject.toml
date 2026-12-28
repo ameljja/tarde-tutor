@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "Grounded Spanish tutor for Polish speakers, built on the Tarde course content"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2.12"]
+dependencies = [
+    "anthropic>=2.25",
+    "fastapi>=0.115",
+    "pydantic>=2.12",
+    "uvicorn>=0.32",
+]
 
 [project.optional-dependencies]
 embeddings = ["sentence-transformers>=6"]
@@ -13,9 +18,14 @@ embeddings = ["sentence-transformers>=6"]
 tarde-export = "tarde_tutor.export:main"
 tarde-search = "tarde_tutor.search:main"
 tarde-eval = "tarde_tutor.evaluate:main"
+tarde-ask = "tarde_tutor.answer:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.9"]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=8",
+    "ruff>=0.9",
+]
 
 [build-system]
 requires = ["hatchling"]
