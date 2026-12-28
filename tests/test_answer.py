@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from tarde_tutor.answer import NOT_SPANISH, Claude, Compared, Draft, ModelError, Tutor, Usage
 from tarde_tutor.api import MAX_QUESTION, create_app
+from tarde_tutor.database import Database
 from tarde_tutor.limits import RESERVED_USD, Limits
 from tarde_tutor.search import BM25, load_corpus
 from tarde_tutor.store import Store
@@ -62,7 +63,7 @@ def test_compared_forms_stay_apart_and_are_saved_whole(covered, tmp_path):
         for form in ("por", "para")
     ]
     path = tmp_path / "questions.db"
-    api = client(model, store=Store(path))
+    api = client(model, store=Store(Database(path)))
     reply = api.post("/ask", json={"question": "por a para"}).json()
     assert [c["form"] for c in reply["compared"]] == ["por", "para"]
     with closing(sqlite3.connect(path)) as db:
@@ -90,9 +91,9 @@ def client(model, per_client=5, total=5, store=None):
     return TestClient(create_app(tutor(model), Limits(per_client=per_client, per_day=total), store))
 
 
-@pytest.fixture(autouse=True)
-def no_database(monkeypatch):
-    monkeypatch.delenv("TUTOR_DB", raising=False)
+def spent(limits):
+    with limits.database.transaction() as db:
+        return db.execute("SELECT usd FROM days").fetchone()[0]
 
 
 def test_ask_endpoint():
@@ -130,18 +131,18 @@ def test_a_burst_is_told_to_wait_and_the_real_cost_is_counted():
     assert api.post("/ask", json={"question": QUESTION}).status_code == 200
     refused = api.post("/ask", json={"question": QUESTION})
     assert (refused.status_code, refused.headers["retry-after"]) == (429, "60")
-    assert limits.db.execute("SELECT usd FROM days").fetchone()[0] == pytest.approx(0.00045)
+    assert spent(limits) == pytest.approx(0.00045)
 
 
 def test_a_failed_call_still_counts_towards_the_budget():
     limits = Limits()
     api = TestClient(create_app(tutor(FakeModel(error=ModelError("timeout"))), limits))
     assert api.post("/ask", json={"question": QUESTION}).status_code == 503
-    assert limits.db.execute("SELECT usd FROM days").fetchone()[0] == pytest.approx(RESERVED_USD)
+    assert spent(limits) == pytest.approx(RESERVED_USD)
 
 
-def test_gaps_are_unanswered_and_unhelpful_questions(tmp_path):
-    store = Store(tmp_path / "questions.db")
+def test_gaps_are_unanswered_and_unhelpful_questions(database):
+    store = Store(database)
 
     def ask(model, question, helpful=None):
         api = client(model, store=store)
@@ -160,10 +161,10 @@ def test_gaps_are_unanswered_and_unhelpful_questions(tmp_path):
     ]
 
 
-def test_feedback_needs_a_saved_answer(tmp_path):
+def test_feedback_needs_a_saved_answer(database):
     body = {"id": "00000000-0000-0000-0000-000000000000", "helpful": True}
     assert client(FakeModel()).post("/feedback", json=body).status_code == 404
-    store = Store(tmp_path / "questions.db")
+    store = Store(database)
     assert client(FakeModel(), store=store).post("/feedback", json=body).status_code == 404
 
 
@@ -171,9 +172,9 @@ def test_nothing_is_saved_without_a_database():
     assert client(FakeModel()).post("/ask", json={"question": QUESTION}).json()["id"] is None
 
 
-def test_sql_in_a_question_is_only_text(tmp_path):
+def test_sql_in_a_question_is_only_text(database):
     question = "x', '', '', '', '', NULL); DROP TABLE questions; --"
-    store = Store(tmp_path / "questions.db")
+    store = Store(database)
     api = client(FakeModel(covered=False), store=store)
     assert api.post("/ask", json={"question": question}).status_code == 200
     assert api.post("/ask", json={"question": "saber czy conocer"}).status_code == 200

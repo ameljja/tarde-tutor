@@ -73,8 +73,8 @@ answered badly. New lessons are still written and approved by a person.
 
 **The daily cost has a ceiling.** Question and reply length are capped, and so are questions per
 minute, per visitor and per day, and the money spent in a day ($0.30 by default). With `TUTOR_DB`
-set, the daily limits survive a restart. Addresses are kept only as salted hashes, and only for the
-day. The log records cost and time but not the question.
+set, the limits survive a restart. Addresses are kept only as salted hashes, and only for the day.
+Questions are deleted after 90 days. The log records cost and time but not the question.
 
 ## Results
 
@@ -213,6 +213,21 @@ uv run --env-file .env tarde-grade --check-judge
 uv run --env-file .env tarde-grade
 ```
 
+### On a server
+
+`TUTOR_DB` can also be a Postgres address, for hosts that do not keep files, such as Vercel:
+
+1. Run [`deploy/supabase.sql`](deploy/supabase.sql) in Supabase. The tutor gets its own schema and a
+   login that cannot read anything else, so it can share a project with another app.
+2. Copy the lessons there: `TUTOR_DB=postgresql://... uv run tarde-upload data/private/corpus.jsonl`.
+3. Set `TUTOR_DB`, `TUTOR_CORPUS=database`, `TUTOR_SECRET` and `ANTHROPIC_API_KEY` on the host. The
+   server does not start without the first and the third.
+
+Only a website that knows `TUTOR_SECRET` can ask questions. It also passes on each visitor's address,
+so that the limits count visitors and not the website.
+
+### Development
+
 Set `TUTOR_DB=data/private/questions.db` to save questions and ratings, then list the gaps with
 `uv run tarde-gaps data/private/questions.db`.
 
@@ -221,6 +236,12 @@ To use another provider, implement the one method of `LanguageModel` in
 
 Tests and lint: `uv run pytest` and `uv run ruff check`. GitHub Actions runs both on every push,
 measures BM25 search and starts the Docker image. The tests use a fake model, so they need no key.
+The Postgres tests are skipped unless `TEST_POSTGRES` points to an empty local database:
+
+```bash
+docker run --rm -d -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:16
+TEST_POSTGRES=postgresql://postgres:postgres@127.0.0.1:55432/postgres uv run pytest
+```
 
 ## Data
 
