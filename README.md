@@ -5,6 +5,8 @@
   </picture>
 </h1>
 
+[![CI](https://github.com/ameljja/tarde-tutor/actions/workflows/ci.yml/badge.svg)](https://github.com/ameljja/tarde-tutor/actions/workflows/ci.yml)
+
 A Spanish tutor for Polish speakers. It answers questions from the lessons of
 [**Tarde**](https://tarde.app), my language-learning app, and links to the exact section it used.
 
@@ -187,6 +189,15 @@ curl localhost:8000/ask -H "content-type: application/json" \
   -d '{"question": "por czy para jak dziekuje"}'
 ```
 
+Or run the API in Docker:
+
+```bash
+docker build -t tarde-tutor .
+docker run --rm -p 8000:8000 --env-file .env tarde-tutor
+```
+
+Add `-v tutor-db:/db -e TUTOR_DB=/db/questions.db` to keep questions and ratings between runs.
+
 Grading the answers is paid too:
 
 ```bash
@@ -200,7 +211,8 @@ Set `TUTOR_DB=data/private/questions.db` to save questions and ratings, then lis
 To use another provider, implement the one method of `LanguageModel` in
 [`answer.py`](src/tarde_tutor/answer.py).
 
-Tests and lint: `uv run pytest` and `uv run ruff check`.
+Tests and lint: `uv run pytest` and `uv run ruff check`. GitHub Actions runs both on every push,
+measures BM25 search and starts the Docker image. The tests use a fake model, so they need no key.
 
 ## Data
 

@@ -1,0 +1,8 @@
+# Only what is listed here gets in, so keys and private lessons cannot.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!data/public
+**/__pycache__
