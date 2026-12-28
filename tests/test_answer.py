@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tarde_tutor.answer import NOT_SPANISH, Compared, Draft, ModelError, Tutor, Usage
-from tarde_tutor.api import MAX_QUESTION, DailyLimit, create_app
+from tarde_tutor.api import MAX_QUESTION, create_app
+from tarde_tutor.limits import RESERVED_USD, Limits
 from tarde_tutor.search import BM25, load_corpus
 from tarde_tutor.store import Store
 
@@ -76,7 +77,7 @@ def test_questions_not_about_spanish_are_declined():
 
 
 def client(model, per_client=5, total=5, store=None):
-    return TestClient(create_app(tutor(model), DailyLimit(per_client, total), store))
+    return TestClient(create_app(tutor(model), Limits(per_client=per_client, per_day=total), store))
 
 
 @pytest.fixture(autouse=True)
@@ -113,9 +114,20 @@ def test_limit_stops_paid_calls():
     assert len(model.prompts) == 2
 
 
-def test_limit_counts_clients_separately_up_to_the_total():
-    limit = DailyLimit(per_client=2, total=3)
-    assert [limit.take(c) for c in "aaabb"] == [True, True, False, True, False]
+def test_a_burst_is_told_to_wait_and_the_real_cost_is_counted():
+    limits = Limits(per_minute=1)
+    api = TestClient(create_app(tutor(FakeModel()), limits))
+    assert api.post("/ask", json={"question": QUESTION}).status_code == 200
+    refused = api.post("/ask", json={"question": QUESTION})
+    assert (refused.status_code, refused.headers["retry-after"]) == (429, "60")
+    assert limits.db.execute("SELECT usd FROM days").fetchone()[0] == pytest.approx(0.00045)
+
+
+def test_a_failed_call_still_counts_towards_the_budget():
+    limits = Limits()
+    api = TestClient(create_app(tutor(FakeModel(error=ModelError("timeout"))), limits))
+    assert api.post("/ask", json={"question": QUESTION}).status_code == 503
+    assert limits.db.execute("SELECT usd FROM days").fetchone()[0] == pytest.approx(RESERVED_USD)
 
 
 def test_gaps_are_unanswered_and_unhelpful_questions(tmp_path):
@@ -147,3 +159,12 @@ def test_feedback_needs_a_saved_answer(tmp_path):
 
 def test_nothing_is_saved_without_a_database():
     assert client(FakeModel()).post("/ask", json={"question": QUESTION}).json()["id"] is None
+
+
+def test_sql_in_a_question_is_only_text(tmp_path):
+    question = "x', '', '', '', '', NULL); DROP TABLE questions; --"
+    store = Store(tmp_path / "questions.db")
+    api = client(FakeModel(covered=False), store=store)
+    assert api.post("/ask", json={"question": question}).status_code == 200
+    assert api.post("/ask", json={"question": "saber czy conocer"}).status_code == 200
+    assert sorted(q for _, q in store.gaps()) == ["saber czy conocer", question]

@@ -1,0 +1,68 @@
+from datetime import date
+
+import pytest
+
+from tarde_tutor.limits import RESERVED_USD, Limits
+
+
+def test_clients_are_counted_separately_up_to_the_total():
+    limits = Limits(per_client=2, per_day=3)
+    assert [limits.take(c) for c in "aaabb"] == ["ok", "ok", "day", "ok", "day"]
+
+
+def test_a_restart_does_not_reset_the_day(tmp_path):
+    path = tmp_path / "tutor.db"
+    assert Limits(path, per_client=1).take("a") == "ok"
+    assert Limits(path, per_client=1).take("a") == "day"
+
+
+def test_the_next_day_starts_from_zero_and_forgets_who_asked(tmp_path):
+    day = date(2026, 12, 28)
+    limits = Limits(tmp_path / "tutor.db", per_client=1, today=lambda: day)
+    assert [limits.take("a"), limits.take("a")] == ["ok", "day"]
+    day = date(2026, 12, 29)
+    assert limits.take("b") == "ok"
+    assert limits.db.execute("SELECT COUNT(*) FROM clients").fetchone() == (1,)
+    assert limits.db.execute("SELECT salt FROM days ORDER BY day").fetchone() == (None,)
+
+
+def test_addresses_are_not_stored(tmp_path):
+    path = tmp_path / "tutor.db"
+    limits = Limits(path)
+    limits.take("203.0.113.7")
+    limits.db.close()
+    assert b"203.0.113.7" not in path.read_bytes()
+
+
+def test_spending_stops_at_the_daily_budget():
+    limits = Limits(daily_usd=2 * RESERVED_USD, per_minute=99)
+    assert limits.take("a") == "ok"
+    limits.settle(0.0004)
+    # The first question turned out cheap, so there is room for one more at the full price.
+    assert limits.take("b") == "ok"
+    # That one has not finished, or has failed, so its money stays set aside.
+    assert limits.take("c") == "day"
+
+
+def test_a_burst_has_to_wait_a_minute():
+    now = 0.0
+    limits = Limits(per_minute=2, clock=lambda: now)
+    assert [limits.take("a") for _ in range(3)] == ["ok", "ok", "minute"]
+    assert limits.take("b") == "ok"
+    now = 60.0
+    assert limits.take("a") == "ok"
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "result"),
+    [
+        ("2001:db8::1", "2001:db8::ffff", "day"),
+        ("2001:db8::1", "2001:db8:0:1::1", "ok"),
+        ("::ffff:203.0.113.7", "203.0.113.7", "day"),
+    ],
+    ids=["same network", "other network", "IPv4 written as IPv6"],
+)
+def test_ipv6_is_counted_by_network(first, second, result):
+    limits = Limits(per_client=1)
+    limits.take(first)
+    assert limits.take(second) == result

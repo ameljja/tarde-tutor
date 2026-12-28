@@ -3,16 +3,14 @@
 uv run --env-file .env uvicorn --factory tarde_tutor.api:create_app
 
 TUTOR_CORPUS selects another corpus file; the default is the public one.
-TUTOR_DB is a SQLite file for questions and ratings; without it nothing is saved.
+TUTOR_DB is a SQLite file for questions, ratings and daily limits; without it nothing is saved and
+a restart resets the limits. TUTOR_DAILY_USD is the most the model may cost in a day.
 """
 
 import logging
 import os
 import time
-from collections import Counter
-from datetime import UTC, date, datetime
 from pathlib import Path
-from threading import Lock
 from typing import Annotated
 from uuid import UUID
 
@@ -20,6 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, StringConstraints
 
 from tarde_tutor.answer import Answer, Claude, ModelError, Tutor
+from tarde_tutor.limits import DAILY_USD, Limits
 from tarde_tutor.search import BM25, PUBLIC_CORPUS, load_corpus
 from tarde_tutor.store import Store
 
@@ -27,8 +26,6 @@ from tarde_tutor.store import Store
 log = logging.getLogger("uvicorn.error")
 
 MAX_QUESTION = 300
-PER_CLIENT = 20
-PER_DAY = 500
 
 
 class Question(BaseModel):
@@ -47,44 +44,27 @@ class Feedback(BaseModel):
     helpful: bool
 
 
-class DailyLimit:
-    """Caps questions per client and overall, so nobody can run up the bill.
-
-    Kept in memory: it resets on restart and assumes a single server process.
-    """
-
-    def __init__(self, per_client: int, total: int) -> None:
-        self.per_client = per_client
-        self.total = total
-        self.day: date | None = None
-        self.used: Counter[str] = Counter()
-        self.lock = Lock()
-
-    def take(self, client: str) -> bool:
-        with self.lock:
-            if (today := datetime.now(UTC).date()) != self.day:
-                self.day = today
-                self.used.clear()
-            if self.used[client] >= self.per_client or self.used.total() >= self.total:
-                return False
-            self.used[client] += 1
-            return True
-
-
 def create_app(
-    tutor: Tutor | None = None, limit: DailyLimit | None = None, store: Store | None = None
+    tutor: Tutor | None = None, limits: Limits | None = None, store: Store | None = None
 ) -> FastAPI:
     app = FastAPI(title="tarde-tutor")
     if tutor is None:
         corpus = Path(os.environ.get("TUTOR_CORPUS", PUBLIC_CORPUS))
         tutor = Tutor(BM25(load_corpus(corpus)), Claude())
-    limit = limit or DailyLimit(PER_CLIENT, PER_DAY)
-    if store is None and (path := os.environ.get("TUTOR_DB")):
-        store = Store(Path(path))
+    path = Path(os.environ["TUTOR_DB"]) if os.environ.get("TUTOR_DB") else None
+    if limits is None:
+        limits = Limits(path, daily_usd=float(os.environ.get("TUTOR_DAILY_USD", DAILY_USD)))
+    if store is None and path:
+        store = Store(path)
 
     @app.post("/ask")
     def ask(body: Question, request: Request) -> Reply:
-        if not limit.take(request.client.host if request.client else "unknown"):
+        taken = limits.take(request.client.host if request.client else "unknown")
+        if taken == "minute":
+            raise HTTPException(
+                429, "Za dużo pytań naraz. Spróbuj za minutę.", headers={"Retry-After": "60"}
+            )
+        if taken == "day":
             raise HTTPException(429, "Limit pytań na dziś się skończył. Wróć jutro.")
         started = time.perf_counter()
         try:
@@ -92,6 +72,7 @@ def create_app(
         except ModelError as error:
             log.error("model failed: %s", error)
             raise HTTPException(503, "Nie udało się odpowiedzieć. Spróbuj za chwilę.") from error
+        limits.settle(usage.cost_usd)
         # The question itself is not logged: people may type something private.
         log.info(
             "answered basis=%s cost_usd=%.5f seconds=%.1f",

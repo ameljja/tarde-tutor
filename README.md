@@ -66,8 +66,10 @@ as `"basis": "general"`, the model's own knowledge, and Tarde shows it with a wa
 without anything about who asked, and `tarde-gaps` lists the ones the lessons did not answer or
 answered badly. New lessons are still written and approved by a person.
 
-**One question has a known maximum cost.** Question length, reply length and questions per day are
-capped, and the log records cost and time but not the question.
+**The daily cost has a ceiling.** Question and reply length are capped, and so are questions per
+minute, per visitor and per day, and the money spent in a day ($0.30 by default). With `TUTOR_DB`
+set, the daily limits survive a restart. Addresses are kept only as salted hashes, and only for the
+day. The log records cost and time but not the question.
 
 ## Results
 
